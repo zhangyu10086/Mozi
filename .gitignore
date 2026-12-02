@@ -1,0 +1,62 @@
+# =====================================================================
+# 忽略规则
+#
+# 原则：只提交「源代码 + 测试 + 配置模板 + 锁文件 + 文档」；
+#       运行时产物、依赖目录、本地密钥，一律不进仓库。
+#
+# 注意：gitignore 不支持行尾注释，说明一律单独占一行。
+# 自查命令：git status --porcelain --untracked-files=all
+# 逐条验证：git check-ignore -v <路径>
+# =====================================================================
+
+# ---------- 1. 依赖与构建产物（体积大，可随时重建）----------
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# ---------- 2. 真实配置与密钥（★ 最重要，绝不能提交）----------
+# .mewcode/config.yaml 里有你的 api_key，一旦提交就是泄露
+config.yaml
+config.local.yaml
+
+# ---------- 3. .mewcode 运行时目录 ----------
+# 里面有日志(debug.log/crash.log)、会话(sessions/)、对话历史(history)、
+# 记忆(memory/)、文件快照(file-history/)、你本地装的 skill(skills/)。
+# 只放行配置模板，其余全部忽略。
+.mewcode/*
+!.mewcode/config.yaml.example
+
+# ---------- 4. 本地工具目录 ----------
+# run-mewcode.cmd 里重定向的 HOME，存记忆和配置
+.home/
+# uv 的包缓存
+.uvcache/
+# Claude Code 的本地状态与项目说明文件
+.claude/
+CLAUDE.md
+
+# ---------- 5. 测试与临时产物 ----------
+.tmp/
+.ptmp_*/
+pytest-cache-files-*/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---------- 6. 编辑器与操作系统 ----------
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- 7. 杂项 ----------
+# Playwright MCP 运行日志
+.playwright-mcp/
+# Playwright 快照泄出的网页内容
+example-*.md
+*.log
