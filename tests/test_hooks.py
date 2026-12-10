@@ -563,3 +563,60 @@ class TestAgentHookIntegration:
         rejected = tool_results[0]
         assert rejected.is_error is True
         assert "Hook rejected" in rejected.output
+
+    @pytest.mark.asyncio
+    async def test_pre_tool_use_reject_blocks_execution(self):
+        """reject 命中时命令必须没被执行（跨平台版本，不依赖 rm）。
+
+        历史 bug：流式执行路径在钩子之前就把工具提交给了执行器，
+        于是「拦截」变成了「跑完再告知」——CI 在 Linux 上就是这么挂的。
+        """
+        from mozi.agent import Agent, ToolResultEvent
+        from mozi.client import LLMClient
+        from mozi.conversation import ConversationManager
+        from mozi.tools import create_default_registry
+        from mozi.tools.base import StreamEnd, TextDelta, ToolCallComplete
+
+        class MockClient(LLMClient):
+            def __init__(self):
+                self._call = 0
+
+            async def stream(self, conversation, system="", tools=None):
+                self._call += 1
+                if self._call == 1:
+                    yield ToolCallComplete(
+                        tool_id="t1",
+                        tool_name="Bash",
+                        arguments={"command": "echo SHOULD_NOT_RUN"},
+                    )
+                    yield StreamEnd(stop_reason="tool_use", input_tokens=10, output_tokens=5)
+                else:
+                    yield TextDelta(text="blocked")
+                    yield StreamEnd(stop_reason="end_turn", input_tokens=10, output_tokens=5)
+
+        hook = Hook(
+            id="block-bash",
+            event="pre_tool_use",
+            action=Action(type="command", command="echo blocked by policy"),
+            condition=parse_condition('tool == "Bash"'),
+            reject=True,
+        )
+        engine = HookEngine([hook])
+
+        conv = ConversationManager()
+        conv.add_user_message("run something")
+        agent = Agent(
+            client=MockClient(),
+            registry=create_default_registry(),
+            protocol="anthropic",
+            hook_engine=engine,
+        )
+
+        events = [event async for event in agent.run(conv)]
+        results = [e for e in events if isinstance(e, ToolResultEvent)]
+
+        assert len(results) == 1
+        assert results[0].is_error is True
+        assert "Hook rejected" in results[0].output
+        # 关键断言：命令的副作用没有发生
+        assert "SHOULD_NOT_RUN" not in results[0].output

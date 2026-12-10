@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### 修复
+
+- **`pre_tool_use` 钩子拦不住命令**：流式执行路径在钩子之前就把工具提交给了执行器，
+  导致 `reject` 变成"跑完再告知"。现在配了 `pre_tool_use` 钩子时一律延后执行，
+  并在执行前跑检查；命中 reject 直接返回错误结果。新增跨平台回归测试。
+
 ### 计划中
 
 - 模型能力表：按模型自动解析 context window 与 max output tokens

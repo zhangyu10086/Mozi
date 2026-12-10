@@ -25,6 +25,15 @@ class HookEngine:
         self._notifications: list[HookNotification] = []
 
 
+    def has_pre_tool_hooks(self) -> bool:
+        """是否配置了 pre_tool_use 钩子。
+
+        有钩子时不能"边流式输出边执行工具"：钩子必须抢在工具执行之前跑完，
+        否则 reject 只能事后告知，命令早就已经执行了。
+        """
+        return any(hook.event == "pre_tool_use" for hook in self.hooks)
+
+
     def find_matching_hooks(self, event: str, ctx: HookContext) -> list[Hook]:
         matched: list[Hook] = []
         for hook in self.hooks:

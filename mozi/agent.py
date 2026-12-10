@@ -687,7 +687,12 @@ class Agent:
                     if tool and self.permission_checker:
                         decision = self.permission_checker.check(tool, tc.arguments)
                         needs_ask = decision.effect == "ask"
-                    if needs_ask:
+                    # 配了 pre_tool_use 钩子时一律延后执行：钩子是异步的，
+                    # 而且可能直接 reject。边流边跑会让钩子变成"事后通知"，
+                    # 危险命令早就执行完了。
+                    if needs_ask or (
+                        self.hook_engine and self.hook_engine.has_pre_tool_hooks()
+                    ):
                         deferred_tool_calls.append(tc)
                     else:
                         executor.submit(tc)
@@ -1045,6 +1050,24 @@ class Agent:
             elapsed = time.monotonic() - start
             yield result, elapsed
             return
+
+        # pre_tool_use 钩子必须在执行前跑：它可能直接 reject 掉这次调用，
+        # 让它跑完就不是"拦截"而是"事后报告"了。
+        if self.hook_engine:
+            hook_ctx = self._build_hook_context(
+                "pre_tool_use",
+                tool_name=tc.tool_name,
+                tool_args=tc.arguments,
+                file_path=self._infer_file_path(tc.arguments),
+            )
+            rejection = await self.hook_engine.run_pre_tool_hooks(hook_ctx)
+            if rejection is not None:
+                result = ToolResult(
+                    output=f"Hook rejected: {rejection.reason}",
+                    is_error=True,
+                )
+                yield result, time.monotonic() - start
+                return
 
         # 权限检查
         if self.permission_checker:
