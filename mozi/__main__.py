@@ -15,6 +15,40 @@ from mozi.hooks import HookConfigError, HookEngine, load_hooks
 from mozi.permissions import PermissionMode
 
 
+def resolve_startup_resume(continue_latest: bool, resume: str | None) -> str | None:
+    """把 CLI 的 -c / -r 参数翻译成启动时的恢复意图。
+
+    返回值：
+      None     -> 开新会话
+      "latest" -> 恢复最近一次会话
+      "pick"   -> 列出最近会话让用户挑（-r 不带 id）
+      <id>     -> 恢复指定会话
+    """
+    if continue_latest:
+        return "latest"
+    if resume is None:
+        return None
+    return resume or "pick"
+
+
+def _load_resume_messages(target: str) -> list:
+    """在无头模式（-p）下把历史会话消息读出来，作为本次对话的前缀。"""
+    from mozi.memory.session import SessionManager
+
+    manager = SessionManager(os.getcwd())
+    metas = manager.list()
+    if not metas:
+        print("No session to resume; starting a new one.", file=sys.stderr)
+        return []
+
+    session_id = metas[0].id if target == "latest" else target
+    result = manager.resume(session_id)
+    if result is None:
+        print(f"Session not found: {session_id}; starting a new one.", file=sys.stderr)
+        return []
+    return list(result.messages)
+
+
 def main() -> None:
     # 队友 worker 模式：由 tmux/iTerm2 窗格用 `-m mozi --teammate ...` 拉起。
     # 必须在 argparse 之前拦截，走独立的 worker 分支而不是正常 TUI。
@@ -59,7 +93,27 @@ def main() -> None:
         default=False,
         help="Start in remote mode: WebSocket server on 0.0.0.0:18888 with browser UI",
     )
+    resume_group = parser.add_mutually_exclusive_group()
+    resume_group.add_argument(
+        "-c",
+        "--continue",
+        dest="continue_latest",
+        action="store_true",
+        default=False,
+        help="Continue the most recent session",
+    )
+    resume_group.add_argument(
+        "-r",
+        "--resume",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="SESSION_ID",
+        help="Resume a session by id; without an id, list recent sessions to pick from",
+    )
     args = parser.parse_args()
+
+    startup_resume = resolve_startup_resume(args.continue_latest, args.resume)
 
     try:
         config = load_config()
@@ -80,7 +134,11 @@ def main() -> None:
 
     if args.p is not None:
         output_format = getattr(args, "output_format", "text")
-        asyncio.run(_run_prompt(config, permission_mode, hook_engine, args.p, output_format))
+        asyncio.run(
+            _run_prompt(
+                config, permission_mode, hook_engine, args.p, output_format, startup_resume
+            )
+        )
         return
 
     # Remote 模式：启动 WebSocket 服务器，浏览器访问 http://localhost:18888
@@ -111,6 +169,7 @@ def main() -> None:
         enable_coordinator_mode=config.enable_coordinator_mode,
         driver_class=NoAltScreenDriver,
         sandbox_config=config.sandbox,
+        startup_resume=startup_resume,
     )
     # TUI 内部的异常由 App._handle_exception 落盘，这里兜住的是框架之外的部分：
     # 启动、事件循环收尾，以及 Textual 自身抛出的异常
@@ -121,7 +180,14 @@ def main() -> None:
         raise
 
 
-async def _run_prompt(config, permission_mode, hook_engine, prompt: str, output_format: str = "text") -> None:
+async def _run_prompt(
+    config,
+    permission_mode,
+    hook_engine,
+    prompt: str,
+    output_format: str = "text",
+    startup_resume: str | None = None,
+) -> None:
     from mozi.agent import (
         Agent,
         CompactNotification,
@@ -286,6 +352,9 @@ async def _run_prompt(config, permission_mode, hook_engine, prompt: str, output_
 
     # 使用事件驱动的 agent.run()，支持 text 和 stream-json 两种输出格式
     conv = ConversationManager()
+    if startup_resume:
+        for message in _load_resume_messages(startup_resume):
+            conv.history.append(message)
     conv.add_user_message(prompt)
 
     start = time.monotonic()

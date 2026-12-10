@@ -605,9 +605,12 @@ class MoziApp(App):
         enable_coordinator_mode: bool = False,
         driver_class: type | None = None,
         sandbox_config: Any = None,
+        startup_resume: str | None = None,
     ) -> None:
         super().__init__(driver_class=driver_class)
         self.providers = providers
+        # "latest" / "pick" / <session_id> / None，见 __main__.resolve_startup_resume
+        self._startup_resume = startup_resume
         self._initial_permission_mode = permission_mode
         self._mcp_server_configs = mcp_servers or []
         self.hook_engine = hook_engine
@@ -813,6 +816,11 @@ class MoziApp(App):
         self.run_worker(
             self._resolve_context_window(provider), exclusive=False
         )
+
+        # -c / -r：会话恢复放在 agent 建好之后，用后台 worker 跑，
+        # 避免把一轮历史渲染塞进启动路径里。
+        if self._startup_resume:
+            self.run_worker(self._apply_startup_resume(), exclusive=False)
 
         self.skill_loader = SkillLoader(work_dir)
         self.skill_loader.load_all()
@@ -1081,6 +1089,55 @@ class MoziApp(App):
         self.session = session
         if self.agent:
             self.agent.session_id = session.session_id
+
+    async def _apply_startup_resume(self) -> None:
+        """启动时恢复会话。
+
+        -c        -> 恢复最近一次
+        -r <id>   -> 恢复指定会话
+        -r 不带 id -> 列出候选，让用户用 /session resume <序号> 选
+        """
+        target = self._startup_resume
+        if not target or self.session_manager is None:
+            return
+
+        metas = self.session_manager.list()
+        if not metas:
+            self.add_system_message("没有可恢复的会话，已开始新会话。")
+            return
+
+        if target == "pick":
+            lines = ["可恢复的会话（输入 /session resume <序号> 选择）："]
+            for i, meta in enumerate(metas[:15], 1):
+                ts = meta.last_active.strftime("%Y-%m-%d %H:%M")
+                title = meta.title or "(未命名)"
+                lines.append(
+                    f"  {i}. [{meta.id[:8]}]  {title}  ({meta.message_count} msgs, {ts})"
+                )
+            self.add_system_message("\n".join(lines))
+            return
+
+        session_id = metas[0].id if target == "latest" else target
+        result = self.session_manager.resume(session_id)
+        if result is None:
+            self.add_system_message(f"会话未找到: {session_id}，已开始新会话。")
+            return
+
+        if self.session is not None:
+            self.session.close()
+        self._set_session(result.session)
+
+        conv = ConversationManager()
+        for message in result.messages:
+            conv.history.append(message)
+        self._set_conversation(conv)
+        if self.agent is not None:
+            self.agent._loop_count = 0
+
+        await self._render_restored_messages(result.messages)
+        self.add_system_message(
+            f"已恢复会话: {session_id} ({result.session.meta.message_count} msgs)"
+        )
 
     def _flush_session(self) -> None:
         """把还没写进会话记录的消息追加落盘。

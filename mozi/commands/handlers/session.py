@@ -53,13 +53,14 @@ async def handle_session(ctx: CommandContext) -> None:
                 title = m.title or "(未命名)"
                 lines.append(f"  {i}. [{m.id[:8]}]  {title}  ({m.message_count} msgs, {ts})")
             ctx.ui.add_system_message("\n".join(lines))
-            ctx.config["_resume_candidates"] = [m.id for m in metas[:15]]
             return
-        candidates = ctx.config.get("_resume_candidates", [])
-        if session_id.isdigit() and candidates:
+        # 序号直接对应当前的会话列表（按最后活跃倒序）。以前把候选 id 存在
+        # ctx.config 里，但每次命令分发都会重建这个 dict，序号选择永远失效。
+        if session_id.isdigit():
+            metas = sm.list()
             idx = int(session_id) - 1
-            if 0 <= idx < len(candidates):
-                session_id = candidates[idx]
+            if 0 <= idx < len(metas):
+                session_id = metas[idx].id
         result = sm.resume(session_id)
         if result is None:
             ctx.ui.add_system_message(f"会话未找到: {session_id}")

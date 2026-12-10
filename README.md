@@ -66,6 +66,18 @@ uv run mozi -p "修复测试失败" --output-format stream-json
 uv run mozi --remote                     # 浏览器 UI，默认 http://localhost:18888
 ```
 
+会话恢复：
+
+```bash
+mozi -c                  # 继续最近一次会话
+mozi -r                  # 列出最近会话，再 /session resume <序号> 选
+mozi -r <session_id>     # 直接恢复指定会话
+mozi -c -p "接着上次继续"  # 无头模式也能带上历史
+```
+
+> 想直接敲 `mozi` 而不是 `uv run mozi`，装一次工具即可：
+> `uv tool install --editable .`（会把 `mozi` 放进 `~/.local/bin`，确保它在 PATH 里）。
+
 ## ⚙️ 配置
 
 最小配置只有一个 provider：
