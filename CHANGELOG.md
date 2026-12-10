@@ -1,0 +1,42 @@
+# Changelog
+
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/)。
+
+## [Unreleased]
+
+### 计划中
+
+- 模型能力表：按模型自动解析 context window 与 max output tokens
+- Google Gemini 原生协议
+- Windows 下 Bash 输出的 GBK/UTF-8 解码修正
+
+## [0.2.0] - 2026-12-10
+
+### 修复
+
+- **空回复不再静默结束**：`OpenAICompatClient` 原先只在"空 choices 的 usage 包"里上报
+  `StreamEnd`，而多数兼容 provider 把 usage 挂在带 choices 的 chunk 上，导致
+  `stop_reason` 恒为空、`max_tokens` 自愈分支成为死代码。现在 usage 从任意 chunk 读取，
+  流结束后无条件收尾一次。
+- **三种协议统一停止原因**：新增 `normalize_stop_reason()`，把
+  `stop / length / tool_calls / content_filter / refusal / end / completed / max_output_tokens`
+  等方言归一化为 `end_turn / tool_use / max_tokens / content_filter`；未知值按
+  "有工具→tool_use、有正文→end_turn、都没有→max_tokens" 兜底并打日志。
+- **OpenAI Responses 协议**同样修正：从 `status` + `incomplete_details.reason` 推导停止原因。
+- **`max_tokens` 分场景续写**：断在正文、断在思考（reasoning 未保留）、断在工具参数，
+  三种情况使用不同的恢复提示词；连续 3 次仍失败则报错停止。
+- **`content_filter`**：如实告知用户并结束本轮，不做无效重试。
+- **工具参数截断**：JSON 解析失败时记录日志，不再静默当作空参数执行。
+
+### 新增
+
+- `tests/test_stop_reason.py`：20 条回归测试，覆盖 5 种结束原因与 4 种 Agent 行为。
+- `docs/BUGLOG.md`：问题与修复记录，包含定位过程与面试讲法。
+- 配置模板新增 `max_output_tokens` 说明。
+
+## [0.1.0] - 2026-12-01
+
+### 新增
+
+- 首个可用版本：Textual TUI、三种协议、工具集、权限模式、MCP、Skill、分层记忆、
+  多 Agent 协作、Worktree、Hooks、无头模式与浏览器 UI。

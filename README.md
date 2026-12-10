@@ -1,50 +1,153 @@
+<div align="center">
+
 # Mozi
 
-一个跑在终端里的 AI 编码助手（TUI），基于 `textual` 构建界面，支持 Anthropic 与 OpenAI 兼容协议，带多 Agent 协作、MCP、Skill、分层记忆、Worktree、Hooks 等能力。
+**终端里的 AI 编码助手**
 
-## 快速开始
+多 Agent 协作 · MCP · Skill · 分层记忆 · Worktree · Hooks
 
-需要 Python ≥ 3.11 与 [uv](https://docs.astral.sh/uv/)：
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/tests-720%20passed-brightgreen.svg)](tests)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
+[![Built with Textual](https://img.shields.io/badge/TUI-Textual-5A56E0.svg)](https://textual.textualize.io/)
+
+[特性](#-特性) · [快速开始](#-快速开始) · [配置](#-配置) · [工作原理](#-工作原理) · [开发](#-开发与测试) · [问题记录](docs/BUGLOG.md)
+
+</div>
+
+---
+
+Mozi（包名 `mewcode`）是一个跑在终端里的编码 Agent。它把「读代码、改文件、跑命令、查网络、开子任务」打包成一个可交互的 TUI，也可以用无头模式接进脚本和 CI。
+
+> 截图占位：建议放一张 TUI 运行截图或 10 秒 GIF，这是 README 里最值钱的一块。
+
+## ✨ 特性
+
+| 能力 | 说明 |
+|---|---|
+| **多协议** | Anthropic Messages、OpenAI Responses、OpenAI 兼容（DeepSeek / Kimi / GLM / Qwen / vLLM / Ollama…） |
+| **流式工具执行** | 模型边吐工具调用边执行，不等整段响应结束 |
+| **多 Agent 协作** | 子 Agent（explore / plan / general-purpose / verification）+ Team 模式，任务可后台并行 |
+| **MCP** | 支持 stdio / HTTP / SSE 三种传输，工具按需延迟加载 |
+| **Skill** | 可插拔的领域指令包，按需 `LoadSkill` 注入 |
+| **分层记忆** | 会话记忆、长期记忆、指令文件（`MEWCODE.md`）三级，可自动提取与压缩 |
+| **上下文管理** | 自动 compact、工具结果预算、超长输出落盘回读 |
+| **权限系统** | `default` / `acceptEdits` / `plan` / `bypassPermissions` 四种模式，危险命令二次确认 |
+| **Plan Mode** | 先出计划再动手，计划通过后才进入执行 |
+| **Worktree** | 每个任务一个 git worktree，互不污染 |
+| **Hooks** | 在会话/工具/回合的生命周期上挂自定义脚本 |
+| **三种前端** | 交互 TUI、无头 CLI（`-p`）、浏览器 UI（`--remote`） |
+
+## 🚀 快速开始
+
+需要 **Python ≥ 3.11** 与 [uv](https://docs.astral.sh/uv/)：
 
 ```bash
+git clone https://github.com/zhangyu10086/Mozi.git
+cd Mozi
+
 uv sync --dev
 
-# 准备配置（填入自己的 api_key）
+# 准备配置：填入自己的 api_key
 cp .mewcode/config.yaml.example .mewcode/config.yaml
 
-uv run mewcode                 # 启动 TUI
+uv run mewcode
 ```
 
-配置读取顺序（后者覆盖前者）：`~/.mewcode/config.yaml` → `<项目>/.mewcode/config.yaml` → `<项目>/.mewcode/config.local.yaml`。
-`api_key` 也可通过环境变量提供：`ANTHROPIC_API_KEY` / `OPENAI_API_KEY`。
+> Windows 用户如果遇到用户目录不可写，可以用仓库自带的 `run-mewcode.cmd` 启动。
 
 ### 三种运行模式
 
 ```bash
-uv run mewcode                    # 交互式 TUI
-uv run mewcode -p "解释一下这个仓库"  # 非交互，结果打到 stdout（可加 --output-format stream-json）
-uv run mewcode --remote           # WebSocket + 浏览器 UI，默认 http://localhost:18888
+uv run mewcode                              # 交互式 TUI
+uv run mewcode -p "解释一下这个仓库"          # 无头模式，结果打到 stdout
+uv run mewcode -p "修复测试失败" --output-format stream-json
+uv run mewcode --remote                     # 浏览器 UI，默认 http://localhost:18888
 ```
 
-### 测试
+## ⚙️ 配置
+
+最小配置只有一个 provider：
+
+```yaml
+providers:
+  - name: my-provider
+    protocol: openai-compat        # anthropic | openai | openai-compat
+    base_url: https://api.deepseek.com/
+    api_key: "sk-..."
+    model: deepseek-flash
+    # 思维链模型的 reasoning 与正文共享这个预算，写代码/长文建议 32k~64k
+    max_output_tokens: 64000
+
+permission_mode: default
+```
+
+配置读取顺序（后者覆盖前者）：
+
+```
+~/.mewcode/config.yaml  →  <项目>/.mewcode/config.yaml  →  <项目>/.mewcode/config.local.yaml
+```
+
+`api_key` 也可以用环境变量：`ANTHROPIC_API_KEY` / `OPENAI_API_KEY`。
+
+## 🧠 工作原理
+
+Agent 的每一轮都是同一件事：**发请求 → 解析流 → 执行工具 → 结果回填 → 再发请求**，直到模型不再调用工具。
+
+```
+            ┌──────────────────────────────────────────┐
+            │                                          │
+  user ──▶  LLM 流式响应 ──▶ 文本 / tool_calls ──▶ 工具执行
+            │      │                     │            │
+            │      └─ stop_reason ─┐     └─ 结果入历史 ─┘
+            │                      ▼
+            │          end_turn ──▶ 结束本轮
+            │          tool_use ──▶ 继续循环
+            │          max_tokens ─▶ 抬高上限 / 续写（限次）
+            │          content_filter ─▶ 告知用户并停止
+            └──────────────────────────────────────────┘
+```
+
+所有 provider 的 `finish_reason` 都会在各自的 client 里归一化成上面这四种内部状态，agent 循环只认这四种——这是"换模型只改配置"的前提。踩过的坑和修法记在 [docs/BUGLOG.md](docs/BUGLOG.md)。
+
+## 📁 目录结构
+
+```
+mewcode/
+├── app.py            # TUI（Textual）
+├── agent.py          # Agent 主循环：流式解析 → 工具执行 → 续写
+├── client.py         # 三种协议的 client + stop_reason 归一化
+├── tools/            # Bash / Read / Write / Edit / Grep / Glob / Task …
+├── mcp/              # MCP 传输与工具包装
+├── memory/           # 会话记忆、长期记忆、自动提取
+├── teams/            # 多 Agent 协作与邮箱
+├── worktree/         # git worktree 生命周期
+├── hooks/            # 生命周期钩子
+└── permissions/      # 权限模式与危险命令识别
+tests/                # pytest 用例（720 passed）
+docs/BUGLOG.md        # 问题与修复记录（面试素材）
+```
+
+## 🧪 开发与测试
 
 ```bash
-uv run pytest
+uv run pytest                 # 全量
+uv run pytest tests/test_agent.py -q
+ruff check mewcode            # 静态检查（可选）
 ```
 
-## 本地改动
+提交信息用英文，变量命名用 `snake_case`，具体约定见 [MEWCODE.md](MEWCODE.md)。
 
-- **自动记忆降级**（`mewcode/memory/auto_memory.py`）：记忆目录不可写（权限不足、沙箱、只读盘）时降级为「没有记忆」并打一条 warning，不再让整轮对话崩掉。
-- **UI 异常兜底**（`mewcode/app.py`）：`_send_message` 增加通用 `except`，未预料的异常会显示在聊天区并完整落日志，不再静默失败。
-- **回归测试**（`tests/test_memory.py`）：新增 `test_load_survives_unwritable_memory_dir`。
-- **Windows 启动器**（`run-mewcode.cmd`）：把 `USERPROFILE` 指到项目内的 `.home`，绕开受限环境下写不了用户目录的问题。
+## 🗺️ Roadmap
 
-## 目录结构
+- [x] 三种协议 + 停止原因归一化
+- [x] 空回复 / 截断自动恢复
+- [ ] 模型能力表（context / max_output 按模型自动 clamp）
+- [ ] Google Gemini 原生协议
+- [ ] Windows 下 Bash 输出编码修正（GBK → UTF-8）
+- [ ] 更完整的 CI（lint + 覆盖率）
 
-```
-mewcode/          # 主包：agent、TUI、工具、权限、MCP、记忆、团队协作、worktree…
-mewcode/agents/   # 内置子 Agent 提示词（explore / plan / general-purpose / verification）
-mewcode/tools/    # 工具实现（文件读写、Bash、Grep、Glob、任务、团队…）
-tests/            # pytest 用例
-.mewcode/         # 配置模板与本地技能（运行时产生的日志/会话不入库）
-```
+## 📄 License
+
+[MIT](LICENSE) © 2026 zhangyu10086
