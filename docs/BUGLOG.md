@@ -33,7 +33,7 @@
 
 **定位过程**（关键证据链）：
 
-1. 先看会话日志 `.mewcode/sessions/*.jsonl`，发现两条 `{"role":"assistant","content":""}`——确认是"空回复"而不是"没发请求"。
+1. 先看会话日志 `.mozi/sessions/*.jsonl`，发现两条 `{"role":"assistant","content":""}`——确认是"空回复"而不是"没发请求"。
 2. 直连 provider 复现，拿到关键数字：
    - `max_tokens=8192` → `finish_reason=length`，思考 21,225 字符，正文 **0 字符**
    - `max_tokens=64000` → `finish_reason=stop`，正文 33,566 字符（完整 HTML）
@@ -95,7 +95,7 @@
 | 能力表（模型 → context/output） | ⏳ 仍是硬编码默认值，待做 |
 | Google Gemini 原生协议 | ⏳ 未支持（`VALID_PROTOCOLS` 只有三种） |
 | `Bash` 工具输出中文乱码（GBK/UTF-8） | ⏳ 待修 |
-| auto memory 写 `~/.mewcode/memory` 报 WinError 5 | ⏳ 待查 |
+| auto memory 写 `~/.mozi/memory` 报 WinError 5 | ⏳ 待查 |
 
 ## 本地验证命令
 

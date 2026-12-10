@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-720%20passed-brightgreen.svg)](tests)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue.svg)](CHANGELOG.md)
 [![Built with Textual](https://img.shields.io/badge/TUI-Textual-5A56E0.svg)](https://textual.textualize.io/)
 
 [特性](#-特性) · [快速开始](#-快速开始) · [配置](#-配置) · [工作原理](#-工作原理) · [开发](#-开发与测试) · [问题记录](docs/BUGLOG.md)
@@ -18,7 +18,7 @@
 
 ---
 
-Mozi（包名 `mewcode`）是一个跑在终端里的编码 Agent。它把「读代码、改文件、跑命令、查网络、开子任务」打包成一个可交互的 TUI，也可以用无头模式接进脚本和 CI。
+Mozi（包名 `mozi`）是一个跑在终端里的编码 Agent。它把「读代码、改文件、跑命令、查网络、开子任务」打包成一个可交互的 TUI，也可以用无头模式接进脚本和 CI。
 
 > 截图占位：建议放一张 TUI 运行截图或 10 秒 GIF，这是 README 里最值钱的一块。
 
@@ -31,7 +31,7 @@ Mozi（包名 `mewcode`）是一个跑在终端里的编码 Agent。它把「读
 | **多 Agent 协作** | 子 Agent（explore / plan / general-purpose / verification）+ Team 模式，任务可后台并行 |
 | **MCP** | 支持 stdio / HTTP / SSE 三种传输，工具按需延迟加载 |
 | **Skill** | 可插拔的领域指令包，按需 `LoadSkill` 注入 |
-| **分层记忆** | 会话记忆、长期记忆、指令文件（`MEWCODE.md`）三级，可自动提取与压缩 |
+| **分层记忆** | 会话记忆、长期记忆、指令文件（`MOZI.md`）三级，可自动提取与压缩 |
 | **上下文管理** | 自动 compact、工具结果预算、超长输出落盘回读 |
 | **权限系统** | `default` / `acceptEdits` / `plan` / `bypassPermissions` 四种模式，危险命令二次确认 |
 | **Plan Mode** | 先出计划再动手，计划通过后才进入执行 |
@@ -50,20 +50,20 @@ cd Mozi
 uv sync --dev
 
 # 准备配置：填入自己的 api_key
-cp .mewcode/config.yaml.example .mewcode/config.yaml
+cp .mozi/config.yaml.example .mozi/config.yaml
 
-uv run mewcode
+uv run mozi
 ```
 
-> Windows 用户如果遇到用户目录不可写，可以用仓库自带的 `run-mewcode.cmd` 启动。
+> Windows 用户如果遇到用户目录不可写，可以用仓库自带的 `run-mozi.cmd` 启动。
 
 ### 三种运行模式
 
 ```bash
-uv run mewcode                              # 交互式 TUI
-uv run mewcode -p "解释一下这个仓库"          # 无头模式，结果打到 stdout
-uv run mewcode -p "修复测试失败" --output-format stream-json
-uv run mewcode --remote                     # 浏览器 UI，默认 http://localhost:18888
+uv run mozi                              # 交互式 TUI
+uv run mozi -p "解释一下这个仓库"          # 无头模式，结果打到 stdout
+uv run mozi -p "修复测试失败" --output-format stream-json
+uv run mozi --remote                     # 浏览器 UI，默认 http://localhost:18888
 ```
 
 ## ⚙️ 配置
@@ -86,7 +86,7 @@ permission_mode: default
 配置读取顺序（后者覆盖前者）：
 
 ```
-~/.mewcode/config.yaml  →  <项目>/.mewcode/config.yaml  →  <项目>/.mewcode/config.local.yaml
+~/.mozi/config.yaml  →  <项目>/.mozi/config.yaml  →  <项目>/.mozi/config.local.yaml
 ```
 
 `api_key` 也可以用环境变量：`ANTHROPIC_API_KEY` / `OPENAI_API_KEY`。
@@ -114,7 +114,7 @@ Agent 的每一轮都是同一件事：**发请求 → 解析流 → 执行工�
 ## 📁 目录结构
 
 ```
-mewcode/
+mozi/
 ├── app.py            # TUI（Textual）
 ├── agent.py          # Agent 主循环：流式解析 → 工具执行 → 续写
 ├── client.py         # 三种协议的 client + stop_reason 归一化
@@ -134,10 +134,10 @@ docs/BUGLOG.md        # 问题与修复记录（面试素材）
 ```bash
 uv run pytest                 # 全量
 uv run pytest tests/test_agent.py -q
-ruff check mewcode            # 静态检查（可选）
+ruff check mozi            # 静态检查（可选）
 ```
 
-提交信息用英文，变量命名用 `snake_case`，具体约定见 [MEWCODE.md](MEWCODE.md)。
+提交信息用英文，变量命名用 `snake_case`，具体约定见 [MOZI.md](MOZI.md)。
 
 ## 🗺️ Roadmap
 

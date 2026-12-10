@@ -10,6 +10,25 @@
 - Google Gemini 原生协议
 - Windows 下 Bash 输出的 GBK/UTF-8 解码修正
 
+## [0.3.0] - 2026-12-10
+
+### 变更（Breaking）
+
+统一项目命名为 **Mozi**，旧名 `mewcode` 全部退场：
+
+| 位置 | 旧 | 新 |
+|---|---|---|
+| Python 包 / 导入路径 | `mewcode` | `mozi` |
+| 命令行 | `mewcode` | `mozi` |
+| 项目配置目录 | `.mewcode/` | `.mozi/` |
+| 用户目录 | `~/.mewcode/` | `~/.mozi/` |
+| 指令文件 | `MEWCODE.md` | `MOZI.md` |
+| Windows 启动脚本 | `run-mewcode.cmd` | `run-mozi.cmd` |
+
+迁移方式：把旧目录改名即可（本机已自动迁移），配置内容不需要改。
+
+- 版本号改为从包元数据读取，TUI 横幅不再写死 `v0.1.0`。
+
 ## [0.2.0] - 2026-12-10
 
 ### 修复

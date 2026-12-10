@@ -17,7 +17,7 @@ uv run pytest
 
 1. `uv run pytest` 全绿；
 2. 新增行为配有测试（`tests/`）；
-3. 修改了 bug 或做了非平凡决策时，按 [MEWCODE.md](MEWCODE.md) 的约定更新
+3. 修改了 bug 或做了非平凡决策时，按 [MOZI.md](MOZI.md) 的约定更新
    [docs/BUGLOG.md](docs/BUGLOG.md)；
 4. commit message 使用英文，遵循 `feat:` / `fix:` / `docs:` / `refactor:` / `test:` / `chore:` 前缀。
 
@@ -25,7 +25,7 @@ uv run pytest
 
 - 操作系统与 Python 版本；
 - 使用的 provider 与 model（**不要贴 api_key**）；
-- 复现步骤，以及相关日志（`.mewcode/debug.log`、`crash.log`）；
+- 复现步骤，以及相关日志（`.mozi/debug.log`、`crash.log`）；
 - 期望行为与实际行为。
 
 ## 安全
