@@ -18,19 +18,19 @@ dist/
 build/
 
 # ---------- 2. 真实配置与密钥（★ 最重要，绝不能提交）----------
-# .mewcode/config.yaml 里有你的 api_key，一旦提交就是泄露
+# .mozi/config.yaml 里有你的 api_key，一旦提交就是泄露
 config.yaml
 config.local.yaml
 
-# ---------- 3. .mewcode 运行时目录 ----------
+# ---------- 3. .mozi 运行时目录 ----------
 # 里面有日志(debug.log/crash.log)、会话(sessions/)、对话历史(history)、
 # 记忆(memory/)、文件快照(file-history/)、你本地装的 skill(skills/)。
 # 只放行配置模板，其余全部忽略。
-.mewcode/*
-!.mewcode/config.yaml.example
+.mozi/*
+!.mozi/config.yaml.example
 
 # ---------- 4. 本地工具目录 ----------
-# run-mewcode.cmd 里重定向的 HOME，存记忆和配置
+# run-mozi.cmd 里重定向的 HOME，存记忆和配置
 .home/
 # uv 的包缓存
 .uvcache/

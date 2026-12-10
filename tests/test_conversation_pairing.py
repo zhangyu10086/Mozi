@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from mewcode.conversation import Message, ToolResultBlock, ToolUseBlock
-from mewcode.conversation_pairing import INTERRUPTED_TOOL_RESULT, ensure_tool_pairing
+from mozi.conversation import Message, ToolResultBlock, ToolUseBlock
+from mozi.conversation_pairing import INTERRUPTED_TOOL_RESULT, ensure_tool_pairing
 
 
 def assistant_with_tool(tool_id: str) -> Message:

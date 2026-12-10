@@ -1,6 +1,6 @@
 [project]
-name = "mewcode"
-version = "0.2.0"
+name = "mozi"
+version = "0.3.0"
 description = "Mozi: a terminal AI coding agent with multi-agent collaboration, MCP, skills and layered memory"
 readme = "README.md"
 license = "MIT"
@@ -39,10 +39,10 @@ Issues = "https://github.com/zhangyu10086/Mozi/issues"
 Changelog = "https://github.com/zhangyu10086/Mozi/blob/main/CHANGELOG.md"
 
 [project.scripts]
-mewcode = "mewcode.__main__:main"
+mozi = "mozi.__main__:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["mewcode"]
+packages = ["mozi"]
 
 [build-system]
 requires = ["hatchling"]

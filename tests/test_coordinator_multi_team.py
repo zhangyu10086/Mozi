@@ -8,13 +8,13 @@ import asyncio
 import shutil
 from unittest.mock import MagicMock
 
-from mewcode.agents.tool_filter import apply_coordinator_filter
-from mewcode.teams.manager import TeamManager
-from mewcode.teams.models import resolve_team_dir
-from mewcode.tools.team_create import TeamCreateTool, TeamCreateParams
-from mewcode.tools.team_delete import TeamDeleteTool, TeamDeleteParams
-from mewcode.tools import ToolRegistry
-from mewcode.tools.base import Tool, ToolResult
+from mozi.agents.tool_filter import apply_coordinator_filter
+from mozi.teams.manager import TeamManager
+from mozi.teams.models import resolve_team_dir
+from mozi.tools.team_create import TeamCreateTool, TeamCreateParams
+from mozi.tools.team_delete import TeamDeleteTool, TeamDeleteParams
+from mozi.tools import ToolRegistry
+from mozi.tools.base import Tool, ToolResult
 
 
 class DummyTool(Tool):

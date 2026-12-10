@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import pytest
 
-from mewcode.__main__ import _build_teammate_registry
+from mozi.__main__ import _build_teammate_registry
 from pydantic import BaseModel
 
-from mewcode.teams.manager import TeamManager
-from mewcode.tools import ToolRegistry
-from mewcode.tools.base import Tool
+from mozi.teams.manager import TeamManager
+from mozi.tools import ToolRegistry
+from mozi.tools.base import Tool
 
 
 @pytest.mark.asyncio
@@ -59,8 +59,8 @@ class _StubTool(Tool):
 
 def test_teammate_tools_block_team_management():
     """进程内队友从 Lead 的注册表过滤而来，团队成员管理工具不能继承过去。"""
-    from mewcode.agents.tool_filter import build_teammate_tools
-    from mewcode.teams.models import BackendType
+    from mozi.agents.tool_filter import build_teammate_tools
+    from mozi.teams.models import BackendType
 
     parent = ToolRegistry()
     for name in ["ReadFile", "Bash", "EditFile", "Agent", "TeamCreate", "TeamDelete"]:

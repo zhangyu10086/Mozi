@@ -7,7 +7,7 @@ from typing import Any, AsyncIterator
 
 import pytest
 
-from mewcode.agent import (
+from mozi.agent import (
     Agent,
     ErrorEvent,
     LoopComplete,
@@ -21,12 +21,12 @@ from mewcode.agent import (
     UsageEvent,
     partition_tool_calls,
 )
-from mewcode.prompts import build_environment_context, build_plan_mode_reminder, build_system_prompt
-from mewcode.client import LLMClient
-from mewcode.conversation import ConversationManager
-from mewcode.serialization import build_anthropic_messages
-from mewcode.tools import create_default_registry
-from mewcode.tools.base import (
+from mozi.prompts import build_environment_context, build_plan_mode_reminder, build_system_prompt
+from mozi.client import LLMClient
+from mozi.conversation import ConversationManager
+from mozi.serialization import build_anthropic_messages
+from mozi.tools import create_default_registry
+from mozi.tools.base import (
     StreamEnd,
     StreamEvent,
     TextDelta,
@@ -93,7 +93,7 @@ async def test_single_step_tool_call():
         # 第 1 轮：模型调用 ReadFile
         [
             TextDelta("Let me read the file."),
-            ToolCallComplete("t1", "ReadFile", {"file_path": "MEWCODE.md"}),
+            ToolCallComplete("t1", "ReadFile", {"file_path": "MOZI.md"}),
             StreamEnd("end_turn", input_tokens=10, output_tokens=20),
         ],
         # 第 2 轮：模型给出最终答案
@@ -105,7 +105,7 @@ async def test_single_step_tool_call():
     registry = create_default_registry()
     agent = Agent(client, registry, "anthropic", work_dir=".")
     conv = ConversationManager()
-    conv.add_user_message("Read MEWCODE.md")
+    conv.add_user_message("Read MOZI.md")
 
     events = []
     async for e in agent.run(conv):
@@ -124,7 +124,7 @@ async def test_multi_step_autonomous(tmp_path):
     """Agent 先 WriteFile 再 ReadFile 然后停止 —— 端到端的多步流程。"""
     # 用 pytest 的 tmp_path 而不是写死的 /tmp：后者在 Windows 上会解析成
     # 当前盘根目录（\tmp），普通用户没有写权限，测试必失败。
-    test_file = str(tmp_path / "mewcode_test_hello.txt")
+    test_file = str(tmp_path / "mozi_test_hello.txt")
     if os.path.exists(test_file):
         os.remove(test_file)
     client = MockLLMClient([
@@ -197,7 +197,7 @@ async def test_stop_max_iterations():
     for i in range(5):
         responses.append([
             TextDelta(f"Step {i}"),
-            ToolCallComplete(f"t{i}", "ReadFile", {"file_path": "MEWCODE.md"}),
+            ToolCallComplete(f"t{i}", "ReadFile", {"file_path": "MOZI.md"}),
             StreamEnd("end_turn", input_tokens=10, output_tokens=10),
         ])
 
@@ -234,7 +234,7 @@ async def test_stop_cancel():
             await asyncio.sleep(0.01)
             yield TextDelta(f"Step {self._call_count}")
             await asyncio.sleep(0.01)
-            yield ToolCallComplete(f"t{self._call_count}", "ReadFile", {"file_path": "MEWCODE.md"})
+            yield ToolCallComplete(f"t{self._call_count}", "ReadFile", {"file_path": "MOZI.md"})
             await asyncio.sleep(0.01)
             yield StreamEnd("end_turn", input_tokens=10, output_tokens=10)
 
@@ -302,7 +302,7 @@ async def test_message_splicing():
         # 第 1 轮：一个响应里包含两次工具调用
         [
             TextDelta("Reading two files."),
-            ToolCallComplete("t1", "ReadFile", {"file_path": "MEWCODE.md"}),
+            ToolCallComplete("t1", "ReadFile", {"file_path": "MOZI.md"}),
             ToolCallComplete("t2", "ReadFile", {"file_path": "pyproject.toml"}),
             StreamEnd("end_turn", input_tokens=10, output_tokens=20),
         ],
@@ -339,7 +339,7 @@ async def test_concurrent_batch_execution():
     """多个 ReadFile 调用并发执行（属于同一批次）。"""
     client = MockLLMClient([
         [
-            ToolCallComplete("t1", "ReadFile", {"file_path": "MEWCODE.md"}),
+            ToolCallComplete("t1", "ReadFile", {"file_path": "MOZI.md"}),
             ToolCallComplete("t2", "ReadFile", {"file_path": "pyproject.toml"}),
             StreamEnd("end_turn", input_tokens=10, output_tokens=20),
         ],
@@ -368,12 +368,12 @@ async def test_token_usage_accumulates():
     client = MockLLMClient([
         [
             TextDelta("Step 1"),
-            ToolCallComplete("t1", "ReadFile", {"file_path": "MEWCODE.md"}),
+            ToolCallComplete("t1", "ReadFile", {"file_path": "MOZI.md"}),
             StreamEnd("end_turn", input_tokens=100, output_tokens=50),
         ],
         [
             TextDelta("Step 2"),
-            ToolCallComplete("t2", "ReadFile", {"file_path": "MEWCODE.md"}),
+            ToolCallComplete("t2", "ReadFile", {"file_path": "MOZI.md"}),
             StreamEnd("end_turn", input_tokens=200, output_tokens=80),
         ],
         [
@@ -402,7 +402,7 @@ async def test_token_usage_accumulates():
 @pytest.mark.asyncio
 async def test_plan_mode():
     """通过 permission_mode 切换 plan 模式。"""
-    from mewcode.permissions import PermissionMode
+    from mozi.permissions import PermissionMode
 
     registry = create_default_registry()
     agent = Agent(MockLLMClient([]), registry, "anthropic")
@@ -422,7 +422,7 @@ async def test_plan_mode():
 async def test_plan_mode_denied_tool_returns_error():
     """在 plan 模式下，写入类工具需要审批（effect=ask）；当用户
     拒绝时，工具返回一个错误结果，而不会真正执行。"""
-    from mewcode.permissions import (
+    from mozi.permissions import (
         DangerousCommandDetector,
         PathSandbox,
         PermissionChecker,
@@ -469,7 +469,7 @@ async def test_plan_mode_denied_tool_returns_error():
 
 def test_partition_tool_calls():
     """分批逻辑会把可并发执行的调用归到同一组。"""
-    from mewcode.tools.base import ToolCallComplete
+    from mozi.tools.base import ToolCallComplete
 
     calls = [
         ToolCallComplete("1", "ReadFile", {}),
@@ -487,7 +487,7 @@ def test_partition_tool_calls():
 
 def test_system_prompt_normal():
     sp = build_system_prompt()
-    assert "MewCode" in sp
+    assert "Mozi" in sp
     assert "Plan mode" not in sp
 
 def test_system_prompt_plan():

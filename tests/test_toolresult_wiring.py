@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from mewcode.agent import Agent
-from mewcode.conversation import ConversationManager
-from mewcode.tools import ToolRegistry
-from mewcode.tools.base import (
+from mozi.agent import Agent
+from mozi.conversation import ConversationManager
+from mozi.tools import ToolRegistry
+from mozi.tools.base import (
     StreamEnd,
     TextDelta,
     Tool,

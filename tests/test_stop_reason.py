@@ -16,9 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from mewcode.client import OpenAICompatClient, normalize_stop_reason
-from mewcode.conversation import Message
-from mewcode.tools.base import StreamEnd, TextDelta, ToolCallComplete
+from mozi.client import OpenAICompatClient, normalize_stop_reason
+from mozi.conversation import Message
+from mozi.tools.base import StreamEnd, TextDelta, ToolCallComplete
 
 
 # ---------------------------------------------------------------------------
@@ -193,10 +193,10 @@ def test_malformed_tool_arguments_do_not_crash():
 # Agent 层：拿到归一化后的 stop_reason 该怎么做
 # ---------------------------------------------------------------------------
 
-from mewcode.agent import Agent, ErrorEvent, LoopComplete, RetryEvent, StreamText
-from mewcode.client import LLMClient
-from mewcode.conversation import ConversationManager
-from mewcode.tools import create_default_registry
+from mozi.agent import Agent, ErrorEvent, LoopComplete, RetryEvent, StreamText
+from mozi.client import LLMClient
+from mozi.conversation import ConversationManager
+from mozi.tools import create_default_registry
 
 
 class _ScriptedClient(LLMClient):

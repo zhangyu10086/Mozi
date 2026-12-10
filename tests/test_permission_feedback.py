@@ -11,21 +11,21 @@ from textual import events
 from textual.app import App, ComposeResult
 from textual.containers import VerticalScroll
 
-from mewcode.agent import (
+from mozi.agent import (
     Agent,
     PermissionReply,
     PermissionRequest,
     PermissionResponse,
     ToolResultEvent,
 )
-from mewcode.client import LLMClient
-from mewcode.config import ProviderConfig
-from mewcode.conversation import ConversationManager
-from mewcode.conversation_pairing import REJECTED_TOOL_RESULT, rejected_tool_result
-from mewcode.permission_dialog import InlinePermissionWidget
-from mewcode.permissions import DangerousCommandDetector, PathSandbox, PermissionChecker, PermissionMode, RuleEngine
-from mewcode.tools import create_default_registry
-from mewcode.tools.base import StreamEnd, StreamEvent, TextDelta, ToolCallComplete
+from mozi.client import LLMClient
+from mozi.config import ProviderConfig
+from mozi.conversation import ConversationManager
+from mozi.conversation_pairing import REJECTED_TOOL_RESULT, rejected_tool_result
+from mozi.permission_dialog import InlinePermissionWidget
+from mozi.permissions import DangerousCommandDetector, PathSandbox, PermissionChecker, PermissionMode, RuleEngine
+from mozi.tools import create_default_registry
+from mozi.tools.base import StreamEnd, StreamEvent, TextDelta, ToolCallComplete
 
 
 class _ScriptedClient(LLMClient):
@@ -200,13 +200,13 @@ async def test_widget_escape_denies() -> None:
 async def test_ctrl_c_removes_permission_widget(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
-    from mewcode.app import MewCodeApp
+    from mozi.app import MoziApp
 
     provider = ProviderConfig(
         name="test", protocol="anthropic", base_url="", model="claude-sonnet-5",
         api_key="test-key", context_window=200000,
     )
-    app = MewCodeApp(providers=[provider])
+    app = MoziApp(providers=[provider])
     async with app.run_test() as pilot:
         await pilot.pause()
         future: asyncio.Future[PermissionReply] = asyncio.get_running_loop().create_future()

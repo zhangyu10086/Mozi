@@ -2,8 +2,8 @@
 
 import json
 
-from mewcode.teams import protocol
-from mewcode.teams.mailbox import MailboxMessage, create_message
+from mozi.teams import protocol
+from mozi.teams.mailbox import MailboxMessage, create_message
 
 
 class TestShutdownNegotiation:
