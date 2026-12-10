@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from abc import ABC, abstractmethod
 from typing import Any, AsyncIterator
 
@@ -34,7 +35,68 @@ from mewcode.tools.base import (
 ANTHROPIC_MODEL_FETCH_TIMEOUT = 3.0
 
 
+log = logging.getLogger(__name__)
+
 _EPHEMERAL = {"type": "ephemeral"}
+
+
+# ---------------------------------------------------------------------------
+# 停止原因归一化
+# ---------------------------------------------------------------------------
+# 各家协议对"为什么停"的用词完全不同：OpenAI 用 finish_reason（stop/length/
+# tool_calls/content_filter），Responses API 用 status + incomplete_details.reason，
+# Anthropic 用 stop_reason（end_turn/max_tokens/tool_use/refusal），Gemini 用
+# 大写的 finishReason（STOP/MAX_TOKENS/SAFETY）。agent 循环不该认识这些方言，
+# 所以每个 client 在这里翻译成同一套内部枚举。
+
+STOP_END_TURN = "end_turn"
+STOP_TOOL_USE = "tool_use"
+STOP_MAX_TOKENS = "max_tokens"
+STOP_CONTENT_FILTER = "content_filter"
+
+_STOP_REASON_ALIASES = {
+    "stop": STOP_END_TURN,
+    "end": STOP_END_TURN,
+    "eos": STOP_END_TURN,
+    "end_turn": STOP_END_TURN,
+    "completed": STOP_END_TURN,
+    "stop_sequence": STOP_END_TURN,
+    "length": STOP_MAX_TOKENS,
+    "max_tokens": STOP_MAX_TOKENS,
+    "max_output_tokens": STOP_MAX_TOKENS,
+    "model_length": STOP_MAX_TOKENS,
+    "tool_calls": STOP_TOOL_USE,
+    "tool_call": STOP_TOOL_USE,
+    "tool_use": STOP_TOOL_USE,
+    "function_call": STOP_TOOL_USE,
+    "content_filter": STOP_CONTENT_FILTER,
+    "refusal": STOP_CONTENT_FILTER,
+    "safety": STOP_CONTENT_FILTER,
+}
+
+
+def normalize_stop_reason(
+    raw: str | None,
+    *,
+    has_tool_calls: bool = False,
+    has_text: bool = False,
+) -> str:
+    """把任意 provider 的结束原因翻译成内部枚举。
+
+    认不出来的值不抛异常也不静默放过：先按已观测到的事实反推（要了工具就是
+    tool_use，有正文就按正常结束），什么都没有才判定为"被截断"，让上层重试。
+    """
+    key = (raw or "").strip().lower()
+    if key in _STOP_REASON_ALIASES:
+        return _STOP_REASON_ALIASES[key]
+
+    log.warning("unknown stop_reason=%r (tool_calls=%s text=%s)",
+                raw, has_tool_calls, has_text)
+    if has_tool_calls:
+        return STOP_TOOL_USE
+    if has_text:
+        return STOP_END_TURN
+    return STOP_MAX_TOKENS
 
 
 def _mark_last_user_tail_for_cache(messages: list[dict[str, Any]]) -> None:
@@ -438,6 +500,13 @@ class OpenAIClient(LLMClient):
                 elif event.type == "response.completed":
                     resp = getattr(event, "response", None)
                     usage = getattr(resp, "usage", None) if resp else None
+                    # Responses API 不叫 finish_reason：正常结束是 status=completed，
+                    # 被截断是 status=incomplete + incomplete_details.reason。
+                    # 两者都要翻译，否则"续写"的判断同样会失效。
+                    incomplete = getattr(resp, "incomplete_details", None) if resp else None
+                    raw_stop = getattr(incomplete, "reason", None) if incomplete else None
+                    if not raw_stop and resp is not None:
+                        raw_stop = getattr(resp, "status", None)
                     # Responses API 通过 input_tokens_details.cached_tokens
                     # 暴露 cache 命中数，没有 creation 计数。注意这里的
                     # input_tokens *包含*了缓存 token，所以需要减去它们，
@@ -446,7 +515,11 @@ class OpenAIClient(LLMClient):
                     cache_read = getattr(details, "cached_tokens", 0) or 0
                     input_tokens = getattr(usage, "input_tokens", 0) or 0
                     yield StreamEnd(
-                        stop_reason="end_turn",
+                        stop_reason=normalize_stop_reason(
+                            raw_stop,
+                            has_tool_calls=bool(current_tool_name),
+                            has_text=True,
+                        ),
                         input_tokens=max(input_tokens - cache_read, 0),
                         output_tokens=getattr(usage, "output_tokens", 0) or 0,
                         cache_read=cache_read,
@@ -547,29 +620,21 @@ class OpenAICompatClient(LLMClient):
         # tool_calls 列表中的位置索引下发 delta，我们按索引跟踪每个进行中的调用。
         active_calls: dict[int, dict[str, str]] = {}  # 索引 -> {id, name, args}
         reasoning_accum = ""
+        usage_obj = None
+        finish_reason: str | None = None
+        text_seen = False
+        tool_use_emitted = False
 
         try:
             response = await self._client.chat.completions.create(**kwargs)
             async for chunk in response:
+                if chunk.usage:
+                    # 兼容 provider 的行为并不统一：有的在最后一个空 choices 包
+                    # 里给 usage，有的直接挂在带 choices 的 chunk 上（DeepSeek 就是
+                    # 后者）。所以不能只认"空 choices"那条路，见包就收。
+                    usage_obj = chunk.usage
+
                 if not chunk.choices:
-                    # 最后一个 chunk，只包含 usage 数据。
-                    if chunk.usage:
-                        # 部分兼容 provider 通过 prompt_tokens_details.cached_tokens
-                        # 上报 cache 命中数，大多数不上报（cache_read 保持 0）。
-                        # prompt_tokens 包含了缓存 token，需要减去以保持
-                        # input + cache_read 可加性。没有 provider 上报 creation 计数。
-                        details = getattr(
-                            chunk.usage, "prompt_tokens_details", None
-                        )
-                        cache_read = getattr(details, "cached_tokens", 0) or 0
-                        prompt_tokens = chunk.usage.prompt_tokens or 0
-                        yield StreamEnd(
-                            stop_reason="end_turn",
-                            input_tokens=max(prompt_tokens - cache_read, 0),
-                            output_tokens=chunk.usage.completion_tokens or 0,
-                            cache_read=cache_read,
-                            cache_creation=0,
-                        )
                     continue
 
                 choice = chunk.choices[0]
@@ -577,7 +642,12 @@ class OpenAICompatClient(LLMClient):
 
                 # --- 文本内容 ---
                 if delta and delta.content:
+                    text_seen = True
                     yield TextDelta(text=delta.content)
+
+                # --- 拒答（部分 provider 不发 finish_reason 而发 refusal）---
+                if delta and getattr(delta, "refusal", None):
+                    finish_reason = "content_filter"
 
                 # --- reasoning_content（DeepSeek/小米等 provider 的非标准字段）---
                 if delta:
@@ -607,22 +677,63 @@ class OpenAICompatClient(LLMClient):
                             yield ToolCallDelta(text=tc.function.arguments)
 
                 # --- 结束原因 ---
-                if choice.finish_reason in ("tool_calls", "stop"):
+                if choice.finish_reason:
+                    finish_reason = choice.finish_reason
                     if reasoning_accum:
                         yield ThinkingComplete(thinking=reasoning_accum, signature="")
                         reasoning_accum = ""
-                    if choice.finish_reason == "tool_calls":
+                    if choice.finish_reason in ("tool_calls", "function_call"):
                         for _idx, call in sorted(active_calls.items()):
-                            try:
-                                args = json.loads(call["args"]) if call["args"] else {}
-                            except json.JSONDecodeError:
+                            if call["args"]:
+                                try:
+                                    args = json.loads(call["args"])
+                                except json.JSONDecodeError:
+                                    # 参数被输出上限截断时会走到这里。静默当成 {}
+                                    # 等于用空参数执行工具，模型只能看到"缺参数"
+                                    # 的报错再猜一轮；这里留痕方便定位。
+                                    log.warning(
+                                        "tool call %s has truncated JSON arguments",
+                                        call["name"],
+                                    )
+                                    args = {}
+                            else:
                                 args = {}
+                            tool_use_emitted = True
                             yield ToolCallComplete(
                                 tool_id=call["id"],
                                 tool_name=call["name"],
                                 arguments=args,
                             )
                         active_calls.clear()
+
+            # 无论 provider 走哪条路，流结束后统一收尾一次。stop_reason 是 agent
+            # 判断"要不要续写/重试"的唯一依据，漏发就等于把控制权丢掉了。
+            cache_read = 0
+            input_tokens = 0
+            output_tokens = 0
+            if usage_obj is not None:
+                # prompt_tokens 包含缓存 token，减掉以保持 input + cache_read 可加性。
+                details = getattr(usage_obj, "prompt_tokens_details", None)
+                cache_read = getattr(details, "cached_tokens", 0) or 0
+                prompt_tokens = getattr(usage_obj, "prompt_tokens", 0) or 0
+                input_tokens = max(prompt_tokens - cache_read, 0)
+                output_tokens = getattr(usage_obj, "completion_tokens", 0) or 0
+
+            if reasoning_accum:
+                yield ThinkingComplete(thinking=reasoning_accum, signature="")
+                reasoning_accum = ""
+
+            yield StreamEnd(
+                stop_reason=normalize_stop_reason(
+                    finish_reason,
+                    has_tool_calls=tool_use_emitted,
+                    has_text=text_seen,
+                ),
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                cache_read=cache_read,
+                cache_creation=0,
+            )
 
         except _openai.AuthenticationError as e:
             raise AuthenticationError(f"Invalid API key: {e}") from e

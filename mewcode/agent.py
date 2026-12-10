@@ -11,7 +11,13 @@ from typing import Any, AsyncIterator, Callable
 
 from pydantic import ValidationError
 
-from mewcode.client import LLMClient
+from mewcode.client import (
+    LLMClient,
+    STOP_CONTENT_FILTER,
+    STOP_END_TURN,
+    STOP_MAX_TOKENS,
+    STOP_TOOL_USE,
+)
 from mewcode.context import (
     CompactBoundary,
     CompactCircuitBreaker,
@@ -573,6 +579,7 @@ class Agent:
         iteration = 0
         max_tokens_escalated = False
         output_recoveries = 0
+        empty_retried = False
 
         while True:
             iteration += 1
@@ -706,7 +713,42 @@ class Agent:
                 for tb in response.thinking_blocks
             ]
 
-            if response.stop_reason == "max_tokens":
+            if response.stop_reason == STOP_CONTENT_FILTER:
+                # 内容安全拦截：同一输入重试大概率还是被拦，直接如实告诉用户，
+                # 而不是把它当成"正常说完"。
+                if response.text:
+                    conversation.add_assistant_message(
+                        response.text, thinking_blocks=conv_thinking
+                    )
+                yield ErrorEvent(
+                    message="模型回复被内容安全策略拦截，本轮已停止。可以换个说法再试。"
+                )
+                yield LoopComplete(total_turns=iteration)
+                break
+
+            if response.stop_reason == STOP_MAX_TOKENS:
+                # 断点不同，续写话术必须不同：思考被截断时"接着写"毫无意义，
+                # 因为那段思考根本没有进历史，模型无处可续。
+                if response.tool_calls:
+                    hint = (
+                        "Output token limit hit inside a tool call, so that call did not run. "
+                        "Make the call again in a shorter response: split long content across "
+                        "several smaller calls (write the first part, then append the rest)."
+                    )
+                elif response.text.strip():
+                    hint = (
+                        "Output token limit hit. Resume directly from where you stopped. "
+                        "Do not apologize or repeat previous content. "
+                        "Pick up mid-thought if needed."
+                    )
+                else:
+                    hint = (
+                        "Output token limit hit while you were still reasoning, before this "
+                        "response produced any text or tool call. That reasoning was not kept, "
+                        "so there is nothing to resume: reason much more briefly and produce "
+                        "your answer or next tool call well within the limit."
+                    )
+
                 if not max_tokens_escalated:
                     self.client.set_max_output_tokens(MAX_TOKENS_CEILING)
                     max_tokens_escalated = True
@@ -714,29 +756,51 @@ class Agent:
                         conversation.add_assistant_message(
                             response.text, thinking_blocks=conv_thinking
                         )
-                        conversation.add_user_message(
-                            "Output token limit hit. Resume directly from where you stopped. "
-                            "Do not apologize or repeat previous content. Pick up mid-thought if needed."
-                        )
+                    conversation.add_user_message(hint)
                     yield RetryEvent(reason="max_tokens escalation")
                     continue
-                elif output_recoveries < MAX_OUTPUT_TOKENS_RECOVERIES:
+                if output_recoveries < MAX_OUTPUT_TOKENS_RECOVERIES:
                     output_recoveries += 1
-                    conversation.add_assistant_message(
-                        response.text, thinking_blocks=conv_thinking
-                    )
-                    conversation.add_user_message(
-                        "Output token limit hit. Resume directly from where you stopped. "
-                        "Break remaining work into smaller pieces."
-                    )
+                    if response.text:
+                        conversation.add_assistant_message(
+                            response.text, thinking_blocks=conv_thinking
+                        )
+                    conversation.add_user_message(hint)
                     yield RetryEvent(
                         reason=f"max_tokens recovery {output_recoveries}/{MAX_OUTPUT_TOKENS_RECOVERIES}"
                     )
                     continue
+                yield ErrorEvent(
+                    message=(
+                        f"连续 {MAX_OUTPUT_TOKENS_RECOVERIES} 轮触发输出上限仍未完成，已停止本轮。"
+                        "建议把任务拆小，或在配置里提高该 provider 的 max_output_tokens。"
+                    )
+                )
+                yield LoopComplete(total_turns=iteration)
+                break
             else:
                 output_recoveries = 0
 
             if not response.tool_calls:
+                if not response.text.strip():
+                    # 空回复不是"说完了"：多半是思考耗尽额度，或者 provider 抽风。
+                    # 给它一次简短重来的机会，再不行就报错，绝不静默结束。
+                    if not empty_retried:
+                        empty_retried = True
+                        conversation.add_user_message(
+                            "你上一次的响应没有产生任何可见输出。"
+                            "请简短思考，直接给出结果或立即调用工具。"
+                        )
+                        yield RetryEvent(reason="empty response recovery")
+                        continue
+                    yield ErrorEvent(
+                        message=(
+                            "模型连续两次返回空响应，已停止本轮。"
+                            "请检查 max_output_tokens，或换用非思维链模型。"
+                        )
+                    )
+                    yield LoopComplete(total_turns=iteration)
+                    break
                 conversation.add_assistant_message(
                     response.text, thinking_blocks=conv_thinking
                 )
