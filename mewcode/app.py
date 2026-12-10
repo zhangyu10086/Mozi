@@ -44,7 +44,7 @@ from mewcode.commands import (
     complete,
     parse_command,
 )
-from mewcode import crashlog
+from mewcode import __version__, crashlog
 from mewcode.commands.completion import CompletionPopup
 from mewcode.commands.handlers import register_all_commands
 from mewcode.config import MCPServerConfig, ProviderConfig
@@ -665,7 +665,7 @@ class MewCodeApp(App):
     def _make_banner(model: str = "", work_dir: str = "") -> RichText:
         t = RichText()
         t.append(" /\\_/\\    ", style="bold color(99)")
-        t.append("MewCode v0.1.0\n", style="color(242)")
+        t.append(f"MewCode v{__version__}\n", style="color(242)")
         t.append("( o.o )   ", style="bold color(99)")
         t.append(f"{model}\n" if model else "\n", style="color(242)")
         t.append(" > ^ <    ", style="bold color(99)")
