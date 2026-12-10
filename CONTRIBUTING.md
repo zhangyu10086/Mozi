@@ -13,6 +13,20 @@ uv run pytest
 
 需要 Python ≥ 3.11 与 [uv](https://docs.astral.sh/uv/)。
 
+### 国内网络：PyPI 直连超时
+
+`uv sync` 如果卡在 `Failed to fetch: https://pypi.org/simple/...`，用镜像走一次：
+
+```powershell
+$env:UV_DEFAULT_INDEX = "https://pypi.tuna.tsinghua.edu.cn/simple"
+uv sync --dev
+
+# 镜像会把 uv.lock 里的源地址改写成镜像域名，别把它提交上去
+git checkout -- uv.lock
+```
+
+镜像只影响本地安装，GitHub Actions 仍然直连 pypi.org。
+
 ## 提交前自检
 
 1. `uv run pytest` 全绿；
