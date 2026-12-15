@@ -103,6 +103,26 @@ permission_mode: default
 
 `api_key` 也可以用环境变量：`ANTHROPIC_API_KEY` / `OPENAI_API_KEY`。
 
+## 🗂️ 数据存在哪里
+
+运行时状态集中放在用户目录，按项目分桶（与 Claude Code / Codex 的主流做法一致）：
+
+```
+~/.mozi/
+├── config.yaml                  # 全局默认配置
+└── projects/<项目名>-<哈希>/
+    ├── sessions/                # 会话记录（-c / -r 恢复的就是这里）
+    ├── file-history/            # 文件快照（/rewind 用）
+    ├── memory/                  # 项目级记忆
+    ├── plans/                   # Plan Mode 的计划
+    ├── history                  # 输入历史
+    └── debug.log / crash.log
+```
+
+- **项目键取 git 仓库根目录**（不在 git 仓库里时退化为当前目录），所以在 `src/`、`tests/` 子目录启动也能续上同一个项目的会话。
+- 仓库里的 `.mozi/` 只保留**要跟着代码走**的东西：`config.yaml`、`skills/`、`permissions.yaml`、`agents/`、自定义 `commands/`。
+- 旧版本留在 `<项目>/.mozi/` 下的会话、文件历史、记忆、日志会在首次启动时**自动迁移**到新位置。
+
 ## 🧠 工作原理
 
 Agent 的每一轮都是同一件事：**发请求 → 解析流 → 执行工具 → 结果回填 → 再发请求**，直到模型不再调用工具。
