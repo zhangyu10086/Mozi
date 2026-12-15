@@ -28,7 +28,9 @@ class Snapshot:
 class FileHistory:
 
     def __init__(self, base_dir: str, session_id: str) -> None:
-        self._session_dir = Path(base_dir) / ".mozi" / "file-history" / session_id
+        from mozi.paths import project_state_dir
+
+        self._session_dir = project_state_dir(base_dir) / "file-history" / session_id
         self._session_dir.mkdir(parents=True, exist_ok=True)
         self._tracked: dict[str, int] = {}
         self._snapshots: list[Snapshot] = []

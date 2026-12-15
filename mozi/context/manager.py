@@ -83,7 +83,9 @@ def spill_dir(work_dir: str, session_id: str = "") -> Path:
     """溢写目录：按会话隔离在 .mozi/sessions/<会话id>/tool-results 下，
     会话 id 为空（一次性调用、测试）时落到 default。"""
     sid = session_id or "default"
-    return Path(work_dir) / ".mozi" / "sessions" / sid / "tool-results"
+    from mozi.paths import project_state_dir
+
+    return project_state_dir(work_dir) / "sessions" / sid / "tool-results"
 
 
 def ensure_session_dir(work_dir: str, session_id: str = "") -> Path:

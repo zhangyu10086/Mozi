@@ -476,7 +476,9 @@ class Agent:
     @property
     def _transcript_path(self) -> str:
         if self.session_id:
-            return str(Path(self.work_dir) / ".mozi" / "sessions" / f"{self.session_id}.jsonl")
+            from mozi.paths import project_state_dir
+
+            return str(project_state_dir(self.work_dir) / "sessions" / f"{self.session_id}.jsonl")
         return ""
 
     @property
@@ -507,7 +509,9 @@ class Agent:
         _NOUNS = ["sketch", "draft", "spark", "bloom", "trail", "ridge", "creek", "grove",
                   "cliff", "cloud", "field", "forge", "frost", "haven", "pearl", "stone",
                   "storm", "river", "tower", "delta", "flame", "orbit", "pulse", "shore"]
-        plans_dir = Path(self.work_dir) / ".mozi" / "plans"
+        from mozi.paths import project_state_dir
+
+        plans_dir = project_state_dir(self.work_dir) / "plans"
         plans_dir.mkdir(parents=True, exist_ok=True)
         ts = datetime.datetime.now().strftime("%m%d-%H%M")
         slug = f"{random.choice(_ADJECTIVES)}-{random.choice(_NOUNS)}-{ts}"

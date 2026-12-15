@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from mozi.paths import mozi_home, project_state_dir
 from mozi.conversation import (
     ConversationManager,
     Message,
@@ -629,7 +630,7 @@ class TestMemoryManager:
         monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
 
         # 创建项目级记忆目录和文件
-        project_mem_dir = tmp_path / "project" / ".mozi" / "memory"
+        project_mem_dir = project_state_dir(tmp_path / "project") / "memory"
         project_mem_dir.mkdir(parents=True)
         # 写一个记忆文件
         mem_file = project_mem_dir / "test_mem.md"
@@ -654,7 +655,7 @@ class TestMemoryManager:
         monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
 
         # 用户级记忆
-        user_mem_dir = fake_home / ".mozi" / "memory"
+        user_mem_dir = mozi_home() / "memory"
         user_mem_dir.mkdir(parents=True)
         (user_mem_dir / "user_pref.md").write_text(
             "---\nname: coding style\ndescription: prefers spaces\ntype: user\n---\n\nprefer spaces\n",
@@ -662,7 +663,7 @@ class TestMemoryManager:
         )
 
         # 项目级记忆
-        project_mem_dir = tmp_path / "project" / ".mozi" / "memory"
+        project_mem_dir = project_state_dir(tmp_path / "project") / "memory"
         project_mem_dir.mkdir(parents=True)
         (project_mem_dir / "proj_db.md").write_text(
             "---\nname: database\ndescription: uses PostgreSQL\ntype: project\n---\n\nuses PostgreSQL\n",
@@ -683,12 +684,12 @@ class TestMemoryManager:
         monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
 
         # 创建记忆文件
-        user_mem_dir = fake_home / ".mozi" / "memory"
+        user_mem_dir = mozi_home() / "memory"
         user_mem_dir.mkdir(parents=True)
         (user_mem_dir / "test.md").write_text("content", encoding="utf-8")
         (user_mem_dir / "MEMORY.md").write_text("- index\n", encoding="utf-8")
 
-        project_mem_dir = tmp_path / "project" / ".mozi" / "memory"
+        project_mem_dir = project_state_dir(tmp_path / "project") / "memory"
         project_mem_dir.mkdir(parents=True)
         (project_mem_dir / "test.md").write_text("content", encoding="utf-8")
 
@@ -709,7 +710,7 @@ class TestMemoryManager:
         fake_home.mkdir()
         monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
 
-        project_mem_dir = tmp_path / "project" / ".mozi" / "memory"
+        project_mem_dir = project_state_dir(tmp_path / "project") / "memory"
         project_mem_dir.mkdir(parents=True)
         (project_mem_dir / "db_info.md").write_text(
             "---\nname: db\ndescription: uses PostgreSQL\ntype: project\n---\n\ncontent\n",

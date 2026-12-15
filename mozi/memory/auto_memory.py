@@ -52,8 +52,11 @@ def get_auto_mem_path(project_root: str) -> str:
     override = os.environ.get("MOZI_REMOTE_MEMORY_DIR", "")
     if override:
         return override.rstrip(os.sep) + os.sep
+    # 项目级记忆属于运行时状态：放集中目录，不再污染仓库
+    from mozi.paths import project_state_dir
+
     abs_root = os.path.abspath(project_root)
-    return os.path.join(abs_root, ".mozi", "memory") + os.sep
+    return os.path.join(str(project_state_dir(abs_root)), "memory") + os.sep
 
 
 def get_user_auto_mem_path() -> str:
@@ -63,12 +66,14 @@ def get_user_auto_mem_path() -> str:
     如果 HOME 无法解析则返回空字符串。
     """
     try:
-        home = str(Path.home())
+        from mozi.paths import mozi_home
+
+        home_mem = str(mozi_home() / "memory")
     except RuntimeError:
         return ""
-    if not home:
+    if not home_mem:
         return ""
-    return os.path.join(home, ".mozi", "memory") + os.sep
+    return home_mem + os.sep
 
 
 def is_auto_mem_path(absolute_path: str, project_root: str) -> bool:
@@ -330,7 +335,9 @@ class MemoryManager:
         """用户级 MEMORY.md 的路径（兼容旧接口）。"""
         if self._user_mem_dir:
             return Path(os.path.join(self._user_mem_dir, ENTRYPOINT_NAME))
-        return Path.home() / ".mozi" / "memory" / ENTRYPOINT_NAME
+        from mozi.paths import mozi_home
+
+        return mozi_home() / "memory" / ENTRYPOINT_NAME
 
     @property
     def project_path(self) -> Path:
@@ -340,7 +347,9 @@ class MemoryManager:
     @property
     def user_mem_dir(self) -> Path:
         """用户级记忆目录（~/.mozi/memory/）。"""
-        return Path(self._user_mem_dir.rstrip(os.sep)) if self._user_mem_dir else Path.home() / ".mozi" / "memory"
+        from mozi.paths import mozi_home
+
+        return Path(self._user_mem_dir.rstrip(os.sep)) if self._user_mem_dir else mozi_home() / "memory"
 
     @property
     def project_mem_dir(self) -> Path:

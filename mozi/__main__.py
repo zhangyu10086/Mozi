@@ -57,13 +57,17 @@ def main() -> None:
         asyncio.run(_run_teammate(*teammate))
         return
 
-    # 先确保 .mozi/ 目录存在，否则下面写 debug.log 会因目录不存在而崩溃
-    Path(".mozi").mkdir(parents=True, exist_ok=True)
+    # 运行时状态（日志、会话等）都在集中目录：~/.mozi/projects/<项目键>/
+    from mozi.paths import migrate_legacy_state, project_state_dir
+
+    state_dir = project_state_dir(Path.cwd())
+    state_dir.mkdir(parents=True, exist_ok=True)
+    migrate_legacy_state(Path.cwd())
     # 追加写：排查异常退出要看的往往是上一次运行的日志，覆盖会把现场冲掉
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(name)s %(message)s",
-        filename=".mozi/debug.log",
+        filename=str(state_dir / "debug.log"),
         filemode="a",
     )
     crashlog.install()

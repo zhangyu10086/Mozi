@@ -1,5 +1,6 @@
 import pytest
 
+from mozi.paths import project_state_dir
 from mozi import crashlog
 from mozi.config import ProviderConfig
 
@@ -13,7 +14,7 @@ def test_record_appends_with_timestamp(tmp_path, monkeypatch):
     except RuntimeError as e:
         crashlog.record_exception("textual", e)
 
-    log = (tmp_path / ".mozi" / "crash.log").read_text(encoding="utf-8")
+    log = (project_state_dir(tmp_path) / "crash.log").read_text(encoding="utf-8")
     assert "start pid=1" in log
     assert "crash [textual] RuntimeError: boom" in log
     assert "Traceback" in log
@@ -53,5 +54,5 @@ async def test_tui_unhandled_exception_is_recorded(tmp_path, monkeypatch):
             app.call_next(boom)
             await pilot.pause()
 
-    log = (tmp_path / ".mozi" / "crash.log").read_text(encoding="utf-8")
+    log = (project_state_dir(tmp_path) / "crash.log").read_text(encoding="utf-8")
     assert "crash [textual] RuntimeError: boom from tui" in log

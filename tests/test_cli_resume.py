@@ -5,6 +5,7 @@ import asyncio
 
 import pytest
 
+from mozi.paths import project_state_dir
 from mozi.__main__ import resolve_startup_resume
 from mozi.commands.handlers.session import handle_session
 from mozi.commands.registry import CommandContext
@@ -63,7 +64,7 @@ def test_session_resume_by_index_uses_current_list(tmp_path):
     second.close()
 
     # 把时间写死，避免同一秒创建的两个会话在排序里打平
-    sessions_dir = tmp_path / SESSIONS_DIR
+    sessions_dir = project_state_dir(tmp_path) / SESSIONS_DIR
     first.meta.last_active = datetime(2026, 1, 1, 10, 0)
     first.meta.save(sessions_dir / f"{first.session_id}.meta")
     second.meta.last_active = datetime(2026, 1, 2, 10, 0)

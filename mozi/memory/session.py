@@ -9,8 +9,10 @@ from pathlib import Path
 from typing import IO, Any
 
 from mozi.conversation import ConversationManager, Message, ToolResultBlock, ToolUseBlock
+from mozi.paths import migrate_legacy_state, project_state_dir
 
-SESSIONS_DIR = ".mozi/sessions"
+# 兼容既有调用方：会话子目录名
+SESSIONS_DIR = "sessions"
 DEFAULT_MAX_AGE_DAYS = 30
 TITLE_MAX_LENGTH = 50
 
@@ -395,7 +397,9 @@ def _generate_session_id() -> str:
 
 class SessionManager:
     def __init__(self, work_dir: str) -> None:
-        self._sessions_dir = Path(work_dir) / SESSIONS_DIR
+        # 旧布局 <cwd>/.mozi/sessions 首次启动时搬到集中目录
+        migrate_legacy_state(work_dir)
+        self._sessions_dir = project_state_dir(work_dir) / SESSIONS_DIR
         self._sessions_dir.mkdir(parents=True, exist_ok=True)
 
 

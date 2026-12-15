@@ -10,6 +10,16 @@ from typing import IO
 
 CRASH_LOG_PATH = Path(".mozi") / "crash.log"
 
+
+def _crash_log_path() -> Path:
+    """崩溃日志跟着项目状态走（<~/.mozi>/projects/<key>/crash.log）。
+
+    每次调用现算，不缓存模块常量：测试会 chdir，进程也可能切目录。
+    """
+    from mozi.paths import project_state_dir
+
+    return project_state_dir(Path.cwd()) / "crash.log"
+
 # faulthandler 要求文件句柄在进程存活期间一直有效，用模块级变量持有，避免被回收
 _fault_file: IO[str] | None = None
 
@@ -20,8 +30,9 @@ def record(text: str) -> None:
     诊断本身不能反过来把进程搞挂，所以写失败一律静默跳过。
     """
     try:
-        CRASH_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-        with open(CRASH_LOG_PATH, "a", encoding="utf-8") as f:
+        path = _crash_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
             f.write(f"[{datetime.now().isoformat(timespec='seconds')}] {text}\n")
     except OSError:
         pass
@@ -47,7 +58,9 @@ def install() -> None:
     global _fault_file
     record(f"start pid={os.getpid()}")
     try:
-        _fault_file = open(CRASH_LOG_PATH, "a", encoding="utf-8")
+        path = _crash_log_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        _fault_file = open(path, "a", encoding="utf-8")
         faulthandler.enable(file=_fault_file)
     except OSError:
         _fault_file = None

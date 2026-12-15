@@ -37,8 +37,10 @@ class MemoryConsolidator:
         min_sessions: int = DEFAULT_MIN_SESSIONS,
     ) -> None:
         self._work_dir = work_dir
-        self._mem_dir = os.path.join(work_dir, ".mozi", "memory")
-        self._user_mem_dir = os.path.join(Path.home(), ".mozi", "memory")
+        from mozi.paths import mozi_home, project_state_dir
+
+        self._mem_dir = str(project_state_dir(work_dir) / "memory")
+        self._user_mem_dir = str(mozi_home() / "memory")
         self._min_hours = min_hours
         self._min_sessions = min_sessions
         self._last_scan_at = 0
@@ -126,7 +128,9 @@ class MemoryConsolidator:
         from mozi.tools.read_file import ReadFile
         from mozi.tools.write_file import WriteFile
 
-        transcript_dir = os.path.join(self._work_dir, ".mozi", "sessions")
+        from mozi.paths import project_state_dir
+
+        transcript_dir = str(project_state_dir(self._work_dir) / "sessions")
         prompt = _build_consolidation_prompt(
             self._mem_dir, self._user_mem_dir, transcript_dir, session_ids
         )

@@ -170,7 +170,9 @@ class ChatInput(TextArea):
         self._history_file: Path | None = None
 
     def load_history(self, work_dir: str) -> None:
-        self._history_file = Path(work_dir) / ".mozi" / "history"
+        from mozi.paths import project_state_dir
+
+        self._history_file = project_state_dir(work_dir) / "history"
         if self._history_file.exists():
             try:
                 lines = self._history_file.read_text(encoding="utf-8").splitlines()
